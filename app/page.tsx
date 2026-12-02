@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { Player, Round, BetResult } from "./types";
 import {
   COLORS,
-  IS_DEMO,
   calcDifferential,
   calcHandicapIndex,
   getRounds,
@@ -17,8 +16,8 @@ import HistoryTab from "./components/HistoryTab";
 import BetTab from "./components/BetTab";
 import PlayerTab from "./components/PlayerTab";
 
-const FIREBASE_URL =
-  "https://ji-sgolfscorecalculator-default-rtdb.asia-southeast1.firebasedatabase.app";
+const FIREBASE_URL = process.env.NEXT_PUBLIC_FIREBASE_URL || "";
+const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || !FIREBASE_URL;
 
 const DEMO_PLAYERS: Player[] = [
   { name: "Alex", hcp: 14.2, color: "#0000FF", active: true },
