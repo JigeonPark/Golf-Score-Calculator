@@ -1,16 +1,13 @@
 import { Round } from './types';
 
+export const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+
 export const PARS = [4, 3, 5, 4, 3, 5, 4, 3, 4, 4, 3, 5, 4, 3, 5, 4, 3, 4];
 export const TOTAL_PAR = 70;
 export const COLORS = ['#0000FF', '#008000', '#ff0000', '#fff000', '#800080', '#FFA500'];
 export const SI_ORDER = [10, 2, 12, 4, 14, 6, 16, 8, 18, 1, 11, 3, 13, 5, 15, 7, 17, 9];
 
-export const DEFAULT_PLAYERS = [
-//   { name: '유영만', hcp: 27.7, color: COLORS[0], active: true },
-//   { name: '황장성', hcp: 24.9, color: COLORS[1], active: true },
-//   { name: '최장현', hcp: 21.4, color: COLORS[2], active: true },
-//   { name: '장규찬', hcp: 21.4, color: COLORS[3], active: true },
-];
+export const getStorageKey = (baseKey: string) => (IS_DEMO ? `${baseKey}_demo` : baseKey);
 
 export const calcDifferential = (gross: number, cr: number, sr: number) => ((gross - cr) * 113) / sr;
 
@@ -34,7 +31,7 @@ export const calcHandicapIndex = (diffs: number[]) => {
 export const getRounds = (playerName: string): Round[] => {
   if (typeof window === 'undefined') return [];
   try {
-    return JSON.parse(localStorage.getItem('golf_rounds_' + playerName) || '[]');
+    return JSON.parse(localStorage.getItem(getStorageKey('golf_rounds_' + playerName)) || '[]');
   } catch (e) {
     return [];
   }
