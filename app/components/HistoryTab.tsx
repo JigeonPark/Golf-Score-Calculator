@@ -3,6 +3,7 @@
 import React from "react";
 import { Player, Round } from "../types";
 import { TOTAL_PAR, calcHandicapIndex, getRounds, getStorageKey } from "../utils";
+import { dict, Lang } from "../i18n";
 
 interface HistoryTabProps {
   players: Player[];
@@ -11,6 +12,7 @@ interface HistoryTabProps {
   setHistTab: (v: number) => void;
   syncFromCloud: () => void;
   cloudPush: (name: string, r: Round[]) => void;
+  lang?: Lang;
 }
 
 export default function HistoryTab({
@@ -20,16 +22,21 @@ export default function HistoryTab({
   setHistTab,
   syncFromCloud,
   cloudPush,
+  lang = "ko",
 }: HistoryTabProps) {
+  const t = dict[lang];
+
   const validHistTab = histTab >= players.length ? 0 : histTab;
   if (players.length === 0) return null;
 
   const p = players[validHistTab];
   const rounds = getRounds(p.name);
   const hcp = calcHandicapIndex(rounds.map((r) => r.diff));
+  const actualRoundCount = rounds.filter((r) => !r.isInitial).length;
 
   const handleDeleteRound = (realIdx: number) => {
-    if (!confirm("삭제할까요?")) return;
+    const confirmMsg = lang === "ko" ? "삭제할까요?" : "Delete this round record?";
+    if (!confirm(confirmMsg)) return;
     const newRounds = [...rounds];
     newRounds.splice(realIdx, 1);
     localStorage.setItem(getStorageKey("golf_rounds_" + p.name), JSON.stringify(newRounds));
@@ -40,10 +47,11 @@ export default function HistoryTab({
   return (
     <div>
       <div className="whs-info" style={{ marginBottom: "12px" }}>
-        <strong>WHS 핸디캡 (호주 공식)</strong>
+        <strong>{t.whsTitle}</strong>
         <br />
-        ① Differential = (그로스 − 코스레이팅) × 113 ÷ 슬로프레이팅
-        <br />② 최근 20라운드 중 최저값 N개 평균 × 0.96 = 핸디캡 인덱스
+        {t.whsLine1}
+        <br />
+        {t.whsLine2}
       </div>
       <button
         onClick={syncFromCloud}
@@ -59,7 +67,7 @@ export default function HistoryTab({
           cursor: "pointer",
         }}
       >
-        ☁ 동기화
+        {t.syncBtn}
       </button>
 
       <div className="hist-player-tabs">
@@ -75,19 +83,20 @@ export default function HistoryTab({
       </div>
 
       {rounds.length === 0 ? (
-        <div className="no-hist">아직 저장된 라운드가 없습니다.</div>
+        <div className="no-hist">{t.noHistory}</div>
       ) : (
         <div>
           <div className="hcp-box">
             <div>
               <div className="hcp-name">{p.name}</div>
               <div className="hcp-sub">
-                {rounds.filter((r) => !r.isInitial).length}라운드 기록 (초기값 포함 {rounds.length}
-                개)
+                {lang === "ko"
+                  ? `${actualRoundCount}라운드 기록 (초기값 포함 ${rounds.length}개)`
+                  : `${actualRoundCount} round(s) (${rounds.length} including initial)`}
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "11px", color: "var(--g2)" }}>현재 핸디캡 인덱스</div>
+              <div style={{ fontSize: "11px", color: "var(--g2)" }}>{t.curHcpIdx}</div>
               <div className="hcp-val">{hcp !== null ? hcp.toFixed(1) : p.hcp.toFixed(1)}</div>
             </div>
           </div>
@@ -102,13 +111,13 @@ export default function HistoryTab({
                     <div className="hist-top">
                       <div>
                         <div className="hist-date">
-                          {r.date} <span className="init-badge">초기값</span>
+                          {r.date} <span className="init-badge">{t.initBadge}</span>
                         </div>
                       </div>
                       <div style={{ textAlign: "right" }}>
                         <div className="hist-diff">Diff: {r.diff.toFixed(2)}</div>
                         <button className="del-round" onClick={() => handleDeleteRound(realIdx)}>
-                          삭제
+                          {t.delete}
                         </button>
                       </div>
                     </div>
@@ -132,15 +141,15 @@ export default function HistoryTab({
                       </div>
                       <div className="hist-diff">Diff: {r.diff.toFixed(2)}</div>
                       <button className="del-round" onClick={() => handleDeleteRound(realIdx)}>
-                        삭제
+                        {t.delete}
                       </button>
                     </div>
                   </div>
                   {r.scores && (
                     <div style={{ fontSize: "11px", color: "var(--text3)", lineHeight: 1.8 }}>
-                      전반: {r.scores.slice(0, 9).join(" · ")}
+                      {t.frontShort}: {r.scores.slice(0, 9).join(" · ")}
                       <br />
-                      후반: {r.scores.slice(9).join(" · ")}
+                      {t.backShort}: {r.scores.slice(9).join(" · ")}
                     </div>
                   )}
                 </div>
