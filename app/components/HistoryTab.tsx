@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Player, Round } from "../types";
-import { TOTAL_PAR, calcHandicapIndex, getRounds, getStorageKey } from "../utils";
+import { calcHandicapIndex, getRounds, getStorageKey } from "../utils";
+import { DEFAULT_PARS } from "../courses";
 import { dict, Lang } from "../i18n";
 
 interface HistoryTabProps {
@@ -12,7 +13,8 @@ interface HistoryTabProps {
   setHistTab: (v: number) => void;
   syncFromCloud: () => void;
   cloudPush: (name: string, r: Round[]) => void;
-  lang?: Lang;
+  pars?: number[];
+  lang: Lang;
 }
 
 export default function HistoryTab({
@@ -22,9 +24,11 @@ export default function HistoryTab({
   setHistTab,
   syncFromCloud,
   cloudPush,
-  lang = "ko",
+  pars = DEFAULT_PARS,
+  lang,
 }: HistoryTabProps) {
   const t = dict[lang];
+  const totalPar = pars.reduce((a, b) => a + b, 0);
 
   const validHistTab = histTab >= players.length ? 0 : histTab;
   if (players.length === 0) return null;
@@ -125,7 +129,7 @@ export default function HistoryTab({
                 );
               }
 
-              const vp = (r.gross || 0) - TOTAL_PAR;
+              const vp = (r.gross || 0) - totalPar;
               return (
                 <div key={idx} className="hist-card">
                   <div className="hist-top">

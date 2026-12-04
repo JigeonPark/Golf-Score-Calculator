@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from "react";
 import { Player, BetResult } from "../types";
-import { PARS, SI_ORDER, TOTAL_PAR } from "../utils";
+import { SI_ORDER } from "../utils";
+import { DEFAULT_PARS } from "../courses";
 import { dict, Lang } from "../i18n";
 
 interface BetTabProps {
   players: Player[];
   scores?: string[][];
+  pars?: number[];
   betA: number;
   betB: number;
   setBetA: (v: number) => void;
@@ -15,7 +17,7 @@ interface BetTabProps {
   betResult: BetResult | null;
   setBetResult: (r: BetResult | null) => void;
   showToast: (msg: string) => void;
-  lang?: Lang;
+  lang: Lang;
 }
 
 type BetMode = "1v1" | "team";
@@ -40,6 +42,7 @@ interface TeamCalcSummary {
 export default function BetTab({
   players,
   scores = [],
+  pars = DEFAULT_PARS,
   betA,
   betB,
   setBetA,
@@ -47,9 +50,10 @@ export default function BetTab({
   betResult,
   setBetResult,
   showToast,
-  lang = "ko",
+  lang,
 }: BetTabProps) {
   const t = dict[lang];
+  const totalPar = pars.reduce((a, b) => a + b, 0);
 
   const [mode, setMode] = useState<BetMode>("1v1");
   const [teamFormat, setTeamFormat] = useState<TeamFormat>("bestBall");
@@ -90,7 +94,7 @@ export default function BetTab({
     const diff = Math.round(Math.abs(pa.hcp - pb.hcp));
     const giver = pa.hcp > pb.hcp ? pb : pa;
     const receiver = pa.hcp > pb.hcp ? pa : pb;
-    const strokes = SI_ORDER.slice(0, diff).map((h) => ({ hole: h, par: PARS[h - 1] }));
+    const strokes = SI_ORDER.slice(0, diff).map((h) => ({ hole: h, par: pars[h - 1] ?? 4 }));
     setBetResult({ pa, pb, diff, giver, receiver, strokes });
   };
 
@@ -134,7 +138,10 @@ export default function BetTab({
       teamAHcpAvg === teamBHcpAvg ? null : teamAHcpAvg > teamBHcpAvg ? "B" : "A";
     const receiverTeam: "A" | "B" | null = giverTeam === "A" ? "B" : giverTeam === "B" ? "A" : null;
 
-    const strokeHoles = SI_ORDER.slice(0, strokeDiff).map((h) => ({ hole: h, par: PARS[h - 1] }));
+    const strokeHoles = SI_ORDER.slice(0, strokeDiff).map((h) => ({
+      hole: h,
+      par: pars[h - 1] ?? 4,
+    }));
     const strokeHoleSet = new Set(strokeHoles.map((s) => s.hole));
 
     let teamATotal = 0;
@@ -397,47 +404,6 @@ export default function BetTab({
                 {t.aggregate}
               </button>
             </div>
-            <div
-              style={{
-                marginTop: "12px",
-                marginBottom: "10px",
-                padding: "10px 12px",
-                borderRadius: "8px",
-                background: "var(--bg)",
-                border: "1px solid var(--border)",
-                fontSize: "12px",
-                color: "var(--text2)",
-                lineHeight: 1.55,
-              }}
-            >
-              {lang === "ko" ? (
-                <>
-                  <div style={{ marginBottom: "4px" }}>
-                    <strong style={{ color: "var(--g2)" }}>• 베스트볼 (Best Ball):</strong> 같은 팀
-                    두 선수가 각자 플레이한 뒤, 홀마다{" "}
-                    <strong>둘 중 더 적은 타수(좋은 점수)</strong>를 그 팀의 홀 점수로 삼아 상대
-                    팀과 겨룹니다.
-                  </div>
-                  <div>
-                    <strong style={{ color: "var(--g2)" }}>• 합산 스코어 (Aggregate):</strong> 같은
-                    팀 두 선수의 타수를 <strong>더해서</strong> 상대 팀의 합산 타수와 비교합니다.
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ marginBottom: "4px" }}>
-                    <strong style={{ color: "var(--g2)" }}>• Best Ball:</strong> Both teammates play
-                    their own ball, and the <strong>lower (better) score</strong> on each hole
-                    counts as the team score.
-                  </div>
-                  <div>
-                    <strong style={{ color: "var(--g2)" }}>• Aggregate:</strong> Both
-                    teammates&apos; strokes are <strong>added together</strong> on each hole and
-                    compared against the opposing team&apos;s combined total.
-                  </div>
-                </>
-              )}
-            </div>
 
             <div style={{ marginBottom: "8px" }}>
               <div
@@ -508,8 +474,24 @@ export default function BetTab({
               {t.calcTeamScore}
             </button>
 
-            <div style={{ margin: "10px 0px 0px 0px", fontSize: "11px" }}>
-              <strong style={{ color: "var(--g2)" }}>{t.calcTeamScoreGuide}</strong>
+            <div
+              style={{
+                marginTop: "12px",
+                padding: "10px 12px",
+                borderRadius: "8px",
+                background: "var(--bg)",
+                border: "1px solid var(--border)",
+                fontSize: "12px",
+                color: "var(--text2)",
+                lineHeight: 1.55,
+              }}
+            >
+              <div style={{ marginBottom: "4px" }}>
+                <strong style={{ color: "var(--g2)" }}>• {t.bestBall}:</strong> {t.bestBallDesc}
+              </div>
+              <div>
+                <strong style={{ color: "var(--g2)" }}>• {t.aggregate}:</strong> {t.aggregateDesc}
+              </div>
             </div>
           </div>
 
@@ -547,11 +529,7 @@ export default function BetTab({
 
               <div className="bet-announce">
                 {teamSummary.leader === "NONE" ? (
-                  lang === "ko" ? (
-                    <>스코어 탭에 점수를 입력하면 팀 점수가 자동 합산됩니다</>
-                  ) : (
-                    <>Enter hole scores in the Score tab to calculate team totals</>
-                  )
+                  <>{t.enterScoresPrompt}</>
                 ) : teamSummary.leader === "TIE" ? (
                   <>
                     {t.tiedMsg} <strong>0{t.strokeUnit}</strong>)
@@ -565,7 +543,7 @@ export default function BetTab({
                         <br />
                         <span style={{ fontSize: "12px", fontWeight: 500 }}>
                           ({t.rawTotalLabel}: Team A {teamSummary.teamATotal} vs Team B{" "}
-                          {teamSummary.teamBTotal} · {t.parBaseLabel} {TOTAL_PAR})
+                          {teamSummary.teamBTotal} · {t.parBaseLabel} {totalPar})
                         </span>
                       </>
                     )}
@@ -579,7 +557,7 @@ export default function BetTab({
                         <br />
                         <span style={{ fontSize: "12px", fontWeight: 500 }}>
                           ({t.rawTotalLabel}: Team A {teamSummary.teamATotal} vs Team B{" "}
-                          {teamSummary.teamBTotal} · {t.parBaseLabel} {TOTAL_PAR})
+                          {teamSummary.teamBTotal} · {t.parBaseLabel} {totalPar})
                         </span>
                       </>
                     )}

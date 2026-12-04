@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Player, Round, BetResult } from "./types";
 import { dict, Lang } from "./i18n";
+import { COURSE_PRESETS, DEFAULT_PARS } from "./courses";
 import {
   COLORS,
   calcDifferential,
@@ -23,7 +24,6 @@ const IS_DEMO = process.env.NEXT_PUBLIC_DEMO_MODE === "true" || !FIREBASE_URL;
 const DEMO_PLAYERS: Player[] = [
   { name: "Alex", hcp: 14.2, color: "#0000FF", active: true },
   { name: "Sam", hcp: 21.5, color: "#008000", active: true },
-  { name: "ASDASD", hcp: 12.5, color: "#134124", active: true },
   { name: "Chris", hcp: 8.4, color: "#ff0000", active: false },
 ];
 
@@ -52,8 +52,12 @@ export default function RegencyGolfApp() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [scores, setScores] = useState<string[][]>([]);
 
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("regency-park");
+  const [pars, setPars] = useState<number[]>(DEFAULT_PARS);
   const [courseRating, setCourseRating] = useState(69.5);
   const [slopeRating, setSlopeRating] = useState(117);
+
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const [playerModalOpen, setPlayerModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
@@ -71,7 +75,33 @@ export default function RegencyGolfApp() {
     if (savedLang === "ko" || savedLang === "en") {
       setLang(savedLang);
     }
+
+    const savedCourseId = localStorage.getItem(getStorageKey("golf_course_id"));
+    if (savedCourseId) {
+      const preset = COURSE_PRESETS.find((c) => c.id === savedCourseId);
+      if (preset) {
+        setSelectedCourseId(preset.id);
+        setPars(preset.pars);
+        if (preset.id !== "custom") {
+          setCourseRating(preset.courseRating);
+          setSlopeRating(preset.slopeRating);
+        }
+      }
+    }
   }, []);
+
+  const handleSelectCourse = (courseId: string) => {
+    setSelectedCourseId(courseId);
+    localStorage.setItem(getStorageKey("golf_course_id"), courseId);
+    const preset = COURSE_PRESETS.find((c) => c.id === courseId);
+    if (preset) {
+      setPars(preset.pars);
+      if (preset.id !== "custom") {
+        setCourseRating(preset.courseRating);
+        setSlopeRating(preset.slopeRating);
+      }
+    }
+  };
 
   const toggleLang = () => {
     const next: Lang = lang === "ko" ? "en" : "ko";
@@ -128,6 +158,7 @@ export default function RegencyGolfApp() {
 
     setPlayers(loadedPlayers);
     setScores(loadedScores);
+    setHasUnsavedChanges(false);
   };
 
   useEffect(() => {
@@ -144,14 +175,25 @@ export default function RegencyGolfApp() {
         return;
       }
 
-      await syncFromCloud();
+      const localP = localStorage.getItem(getStorageKey("golf_players_v5"));
+      const localS = localStorage.getItem(getStorageKey("golf_score_v5"));
+      let parsedPlayers: Player[] = [];
+      let parsedScores: string[][] = [];
 
-      if (players.length === 0) {
-        const p = localStorage.getItem(getStorageKey("golf_players_v5"));
-        const s = localStorage.getItem(getStorageKey("golf_score_v5"));
-        if (p) setPlayers(JSON.parse(p));
-        if (s) setScores(JSON.parse(s));
+      if (localP) {
+        try {
+          parsedPlayers = JSON.parse(localP);
+          setPlayers(parsedPlayers);
+        } catch (e) {}
       }
+      if (localS) {
+        try {
+          parsedScores = JSON.parse(localS);
+          setScores(parsedScores);
+        } catch (e) {}
+      }
+
+      await syncFromCloud(parsedPlayers, parsedScores);
 
       setIsLoaded(true);
     };
@@ -189,7 +231,7 @@ export default function RegencyGolfApp() {
     }
   };
 
-  const syncFromCloud = async () => {
+  const syncFromCloud = async (initialPlayers?: Player[], initialScores?: string[][]) => {
     if (IS_DEMO) {
       showToast(
         lang === "ko"
@@ -209,40 +251,35 @@ export default function RegencyGolfApp() {
       const cloudPlayers = await pr.json();
       const roundData = await res.json();
 
-      let currentScores = [...scores];
+      const basePlayers = initialPlayers ?? players;
+      let currentScores = [...(initialScores ?? scores)];
 
-      setPlayers((prevPlayers) => {
-        let updatedPlayers = [...prevPlayers];
+      let updatedPlayers = [...basePlayers];
 
-        if (Array.isArray(cloudPlayers)) {
-          cloudPlayers.forEach((cp) => {
-            const exists = updatedPlayers.find((p) => p.name === cp.name);
-            if (!exists) {
-              updatedPlayers.push({ name: cp.name, hcp: cp.hcp, color: cp.color, active: false });
-            }
-          });
-        }
-
-        while (currentScores.length < updatedPlayers.length) {
-          currentScores.push(Array(18).fill(""));
-        }
-
-        updatedPlayers = updatedPlayers.map((p) => {
-          const cloudRounds = roundData ? roundData[p.name] : null;
-          if (cloudRounds) {
-            localStorage.setItem(
-              getStorageKey("golf_rounds_" + p.name),
-              JSON.stringify(cloudRounds),
-            );
-            const newHcp = calcHandicapIndex(cloudRounds.map((r: Round) => r.diff));
-            return newHcp !== null ? { ...p, hcp: newHcp } : p;
+      if (Array.isArray(cloudPlayers)) {
+        cloudPlayers.forEach((cp) => {
+          const exists = updatedPlayers.find((p) => p.name === cp.name);
+          if (!exists) {
+            updatedPlayers.push({ name: cp.name, hcp: cp.hcp, color: cp.color, active: false });
           }
-          return p;
         });
+      }
 
-        return updatedPlayers;
+      while (currentScores.length < updatedPlayers.length) {
+        currentScores.push(Array(18).fill(""));
+      }
+
+      updatedPlayers = updatedPlayers.map((p) => {
+        const cloudRounds = roundData ? roundData[p.name] : null;
+        if (cloudRounds) {
+          localStorage.setItem(getStorageKey("golf_rounds_" + p.name), JSON.stringify(cloudRounds));
+          const newHcp = calcHandicapIndex(cloudRounds.map((r: Round) => r.diff));
+          return newHcp !== null ? { ...p, hcp: newHcp } : p;
+        }
+        return p;
       });
 
+      setPlayers(updatedPlayers);
       setScores(currentScores);
       showToast(lang === "ko" ? "✓ 불러오기 완료!" : "✓ Sync complete!");
     } catch (e) {
@@ -281,7 +318,7 @@ export default function RegencyGolfApp() {
       name: newName.trim(),
       hcp: parseFloat(newHcp),
       color: COLORS[players.length % COLORS.length],
-      active: true,
+      active: players.filter((p) => p.active).length < 4,
     };
     const newPlayers = [...players, newPlayer];
 
@@ -341,7 +378,6 @@ export default function RegencyGolfApp() {
 
     setPlayers(sortedPlayers);
     setScores(sortedScores);
-    cloudPushPlayers(sortedPlayers);
     showToast(t.sortedMsg);
   };
 
@@ -370,20 +406,27 @@ export default function RegencyGolfApp() {
 
   const handleScoreChange = (pIdx: number, hole: number, val: string) => {
     const newScores = [...scores];
-    newScores[pIdx] = [...newScores[pIdx]];
+    newScores[pIdx] = [...(newScores[pIdx] || Array(18).fill(""))];
     newScores[pIdx][hole] = val;
     setScores(newScores);
+    setHasUnsavedChanges(true);
+    localStorage.setItem(getStorageKey("golf_score_v5"), JSON.stringify(newScores));
   };
 
   const clearScores = () => {
     if (!confirm(lang === "ko" ? "스코어를 초기화할까요?" : "Clear all scores?")) return;
-    setScores(players.map(() => Array(18).fill("")));
+    const cleared = players.map(() => Array(18).fill(""));
+    setScores(cleared);
+    setHasUnsavedChanges(false);
+    localStorage.setItem(getStorageKey("golf_score_v5"), JSON.stringify(cleared));
     showToast(lang === "ko" ? "초기화 완료" : "Scores cleared");
   };
 
-  const saveRound = () => {
+  const saveRound = async () => {
     let saved = 0;
     const newPlayers = [...players];
+    const uploadPromises: Promise<void>[] = [];
+
     players.forEach((p, idx) => {
       if (!p.active) return;
       const sc = scores[idx] || [];
@@ -405,7 +448,7 @@ export default function RegencyGolfApp() {
       });
       if (rounds.length > 20) rounds = rounds.slice(-20);
       localStorage.setItem(getStorageKey("golf_rounds_" + p.name), JSON.stringify(rounds));
-      cloudPush(p.name, rounds);
+      uploadPromises.push(cloudPush(p.name, rounds));
 
       const newHcp = calcHandicapIndex(rounds.map((r) => r.diff));
       if (newHcp !== null) newPlayers[idx].hcp = newHcp;
@@ -415,17 +458,22 @@ export default function RegencyGolfApp() {
     if (saved === 0) {
       showToast(
         lang === "ko"
-          ? "활성 선수 중 18홀 완료된 선수가 없습니다"
-          : "No active player has completed 18 holes",
+          ? "로컬에 임시 저장됨 · 18홀 모두 입력해야 클라우드에 업로드됩니다"
+          : "Saved locally · Complete all 18 holes to upload to cloud",
       );
       return;
     }
+
     setPlayers(newPlayers);
-    cloudPushPlayers(newPlayers);
+    localStorage.setItem(getStorageKey("golf_players_v5"), JSON.stringify(newPlayers));
+
+    await Promise.all([...uploadPromises, cloudPushPlayers(newPlayers)]);
+    setHasUnsavedChanges(false);
+
     showToast(
       lang === "ko"
-        ? `✓ ${saved}명 저장 완료! 핸디캡 업데이트됨`
-        : `✓ Saved for ${saved} player(s)! Handicap updated`,
+        ? `☁ ${saved}명 클라우드 저장 완료! 핸디캡 업데이트됨`
+        : `☁ Uploaded ${saved} player(s) to cloud! Handicap updated`,
     );
   };
 
@@ -454,7 +502,7 @@ export default function RegencyGolfApp() {
               {t.demoReset}
             </button>
           ) : (
-            <button className="btn-sync" onClick={syncFromCloud}>
+            <button className="btn-sync" onClick={() => syncFromCloud()}>
               {t.syncManual}
             </button>
           )}
@@ -492,6 +540,9 @@ export default function RegencyGolfApp() {
         <ScoreTab
           players={players}
           scores={scores}
+          pars={pars}
+          selectedCourseId={selectedCourseId}
+          onSelectCourse={handleSelectCourse}
           courseRating={courseRating}
           slopeRating={slopeRating}
           setCourseRating={setCourseRating}
@@ -502,6 +553,7 @@ export default function RegencyGolfApp() {
           clearScores={clearScores}
           saveRound={saveRound}
           getScoreClass={getScoreClass}
+          hasUnsavedChanges={hasUnsavedChanges}
           lang={lang}
         />
       </div>
@@ -512,8 +564,9 @@ export default function RegencyGolfApp() {
           setPlayers={setPlayers}
           histTab={histTab}
           setHistTab={setHistTab}
-          syncFromCloud={syncFromCloud}
+          syncFromCloud={() => syncFromCloud()}
           cloudPush={cloudPush}
+          pars={pars}
           lang={lang}
         />
       </div>
@@ -522,6 +575,7 @@ export default function RegencyGolfApp() {
         <BetTab
           players={players}
           scores={scores}
+          pars={pars}
           betA={betA}
           betB={betB}
           setBetA={setBetA}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { COURSE_PRESETS } from "../courses";
 import { dict, Lang } from "../i18n";
 
@@ -14,6 +14,9 @@ interface Player {
 interface Props {
   players: Player[];
   scores: string[][];
+  pars: number[];
+  selectedCourseId: string;
+  onSelectCourse: (courseId: string) => void;
   courseRating: number;
   slopeRating: number;
   setCourseRating: (v: number) => void;
@@ -24,15 +27,16 @@ interface Props {
   clearScores: () => void;
   saveRound: () => void;
   getScoreClass: (val: string, par: number) => string;
-  lang?: Lang;
+  hasUnsavedChanges?: boolean;
+  lang: Lang;
 }
-
-const PARS = [4, 3, 5, 4, 3, 5, 4, 3, 4, 4, 3, 5, 4, 3, 5, 4, 3, 4];
-const TOTAL_PAR = 70;
 
 export default function ScoreTab({
   players,
   scores,
+  pars,
+  selectedCourseId,
+  onSelectCourse,
   courseRating,
   slopeRating,
   setCourseRating,
@@ -43,34 +47,29 @@ export default function ScoreTab({
   clearScores,
   saveRound,
   getScoreClass,
-  lang = "ko",
+  hasUnsavedChanges = false,
+  lang,
 }: Props) {
   const t = dict[lang];
-  const [selectedCourseId, setSelectedCourseId] = useState<string>("regency-park");
   const activeCount = players.filter((p) => p.active).length;
 
-  const handleSelectCourse = (courseId: string) => {
-    setSelectedCourseId(courseId);
-    const preset = COURSE_PRESETS.find((c) => c.id === courseId);
-    if (preset && preset.id !== "custom") {
-      setCourseRating(preset.courseRating);
-      setSlopeRating(preset.slopeRating);
-    }
-  };
+  const frontPar = pars.slice(0, 9).reduce((a, b) => a + b, 0);
+  const backPar = pars.slice(9, 18).reduce((a, b) => a + b, 0);
+  const totalPar = frontPar + backPar;
 
   const handleManualCourseRating = (val: string) => {
-    setSelectedCourseId("custom");
+    onSelectCourse("custom");
     setCourseRating(parseFloat(val) || 69.5);
   };
 
   const handleManualSlopeRating = (val: string) => {
-    setSelectedCourseId("custom");
+    onSelectCourse("custom");
     setSlopeRating(parseInt(val) || 117);
   };
 
   const renderTable = (startHole: number, label: string) => {
     const holes = Array.from({ length: 9 }, (_, i) => startHole + i);
-    const subPar = holes.reduce((a, h) => a + PARS[h], 0);
+    const subPar = holes.reduce((a, h) => a + pars[h], 0);
     const activePlayers = players.map((p, i) => ({ ...p, originalIdx: i })).filter((p) => p.active);
 
     return (
@@ -97,7 +96,7 @@ export default function ScoreTab({
               <td className="td-par-label">{t.par}</td>
               {holes.map((i) => (
                 <td key={i} className="td-par">
-                  {PARS[i]}
+                  {pars[i]}
                 </td>
               ))}
               <td className="td-par-sub">{subPar}</td>
@@ -123,7 +122,7 @@ export default function ScoreTab({
                   </td>
                   {holes.map((hi) => {
                     const val = sc[hi] || "";
-                    const cls = getScoreClass(val, PARS[hi]);
+                    const cls = getScoreClass(val, pars[hi]);
                     return (
                       <td key={hi} className={`td-score ${cls}`}>
                         <input
@@ -170,7 +169,7 @@ export default function ScoreTab({
         });
         const filled = vals.filter((v) => !isNaN(v)).length;
         const total = vals.reduce((a, v) => (isNaN(v) ? a : a + v), 0);
-        return { name: p.name, color: p.color, filled, total, vp: total - TOTAL_PAR };
+        return { name: p.name, color: p.color, filled, total, vp: total - totalPar };
       })
       .filter(Boolean);
 
@@ -188,7 +187,8 @@ export default function ScoreTab({
             letterSpacing: "0.5px",
           }}
         >
-          {t.finalResult}
+          {t.finalResult} ({t.parShort}
+          {totalPar})
         </div>
         <div
           className="summary-bar"
@@ -294,7 +294,7 @@ export default function ScoreTab({
         <label>{t.courseSelectLabel}</label>
         <select
           value={selectedCourseId}
-          onChange={(e) => handleSelectCourse(e.target.value)}
+          onChange={(e) => onSelectCourse(e.target.value)}
           style={{
             width: "100%",
             padding: "6px 8px",
@@ -308,12 +308,17 @@ export default function ScoreTab({
             outline: "none",
           }}
         >
-          {COURSE_PRESETS.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.id === "custom" ? t.customCourse : lang === "ko" ? c.nameKo : c.nameEn}
-              {c.id !== "custom" ? ` (CR ${c.courseRating} / SR ${c.slopeRating})` : ""}
-            </option>
-          ))}
+          {COURSE_PRESETS.map((c) => {
+            const cPar = c.pars.reduce((a, b) => a + b, 0);
+            return (
+              <option key={c.id} value={c.id}>
+                {c.id === "custom" ? t.customCourse : lang === "ko" ? c.nameKo : c.nameEn}
+                {c.id !== "custom"
+                  ? ` (${t.parShort}${cPar} · CR ${c.courseRating} / SR ${c.slopeRating})`
+                  : ""}
+              </option>
+            );
+          })}
         </select>
       </div>
 
@@ -340,17 +345,33 @@ export default function ScoreTab({
         </div>
       </div>
 
-      <div className="half-label">{t.front9}</div>
+      <div className="half-label">
+        {t.front9} · {t.parShort}
+        {frontPar}
+      </div>
       {renderTable(0, "OUT")}
 
       <div className="half-label" style={{ marginTop: "10px" }}>
-        {t.back9}
+        {t.back9} · {t.parShort}
+        {backPar}
       </div>
       {renderTable(9, "IN")}
 
       {renderSummary()}
 
-      <div className="action-row">
+      <div
+        style={{
+          fontSize: "11px",
+          color: hasUnsavedChanges ? "var(--g2)" : "var(--text3)",
+          textAlign: "right",
+          marginTop: "8px",
+          fontWeight: 600,
+        }}
+      >
+        {hasUnsavedChanges ? t.localDraftSaved : t.localAutoSaved}
+      </div>
+
+      <div className="action-row" style={{ marginTop: "6px" }}>
         <button className="btn-clear" onClick={clearScores}>
           {t.clear}
         </button>

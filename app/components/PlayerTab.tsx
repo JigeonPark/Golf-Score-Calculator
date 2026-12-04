@@ -9,7 +9,7 @@ interface Props {
   setPlayerModalOpen: (b: boolean) => void;
   deletePlayer: (idx: number) => void;
   cloudPushPlayers: () => void;
-  lang?: Lang;
+  lang: Lang;
 }
 
 export default function PlayerTab({
@@ -17,7 +17,7 @@ export default function PlayerTab({
   setPlayerModalOpen,
   deletePlayer,
   cloudPushPlayers,
-  lang = "ko",
+  lang,
 }: Props) {
   const t = dict[lang];
 
