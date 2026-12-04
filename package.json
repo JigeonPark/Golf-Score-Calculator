@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:gh": "DEPLOY_TARGET=gh-pages next build",
+    "deploy:firebase": "rm -rf .next out && next build && npx firebase-tools deploy --only hosting",
+    "deploy:gh": "rm -rf .next out && DEPLOY_TARGET=gh-pages next build && npx gh-pages -d out"
   },
   "dependencies": {
     "next": "16.2.10",
