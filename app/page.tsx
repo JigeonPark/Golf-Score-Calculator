@@ -27,8 +27,16 @@ const DEMO_PLAYERS: Player[] = [
   { name: "Chris", hcp: 8.4, color: "#ff0000", active: false },
 ];
 
+const getLocalDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const createDemoRounds = (player: Player, index: number): Round[] => {
-  const today = new Date().toISOString().split("T")[0];
+  const today = getLocalDateString();
   return [
     {
       date: today,
@@ -323,7 +331,7 @@ export default function RegencyGolfApp() {
     const newPlayers = [...players, newPlayer];
 
     const seedDiff = parseFloat((newPlayer.hcp / 0.96).toFixed(2));
-    const today = new Date().toISOString().split("T")[0];
+    const today = getLocalDateString();
     const seeds: Round[] = Array(3)
       .fill(null)
       .map(() => ({
@@ -438,7 +446,7 @@ export default function RegencyGolfApp() {
       let rounds = getRounds(p.name);
 
       rounds.push({
-        date: new Date().toISOString().split("T")[0],
+        date: getLocalDateString(),
         gross,
         diff,
         courseRating,
