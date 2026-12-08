@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const isGhPages = process.env.DEPLOY_TARGET === "gh-pages" || process.env.GITHUB_ACTIONS === "true";
+const isGhPages = process.env.DEPLOY_TARGET === "gh-pages";
 const repoName = "Golf-Score-Calculator";
 
 const nextConfig: NextConfig = {
