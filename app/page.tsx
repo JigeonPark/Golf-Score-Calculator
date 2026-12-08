@@ -36,10 +36,9 @@ const getLocalDateString = () => {
 };
 
 const createDemoRounds = (player: Player, index: number): Round[] => {
-  const today = getLocalDateString();
   return [
     {
-      date: today,
+      date: getLocalDateString(),
       gross: 84 + index * 5,
       diff: parseFloat((player.hcp / 0.96).toFixed(2)),
       courseRating: 69.5,
@@ -201,9 +200,8 @@ export default function RegencyGolfApp() {
         } catch (e) {}
       }
 
-      await syncFromCloud(parsedPlayers, parsedScores);
-
       setIsLoaded(true);
+      await syncFromCloud(parsedPlayers, parsedScores);
     };
 
     initApp();
@@ -260,7 +258,7 @@ export default function RegencyGolfApp() {
       const roundData = await res.json();
 
       const basePlayers = initialPlayers ?? players;
-      let currentScores = [...(initialScores ?? scores)];
+      const currentScores = [...(initialScores ?? scores)];
 
       let updatedPlayers = [...basePlayers];
 
@@ -326,16 +324,15 @@ export default function RegencyGolfApp() {
       name: newName.trim(),
       hcp: parseFloat(newHcp),
       color: COLORS[players.length % COLORS.length],
-      active: players.filter((p) => p.active).length < 4,
+      active: true,
     };
     const newPlayers = [...players, newPlayer];
 
     const seedDiff = parseFloat((newPlayer.hcp / 0.96).toFixed(2));
-    const today = getLocalDateString();
     const seeds: Round[] = Array(3)
       .fill(null)
       .map(() => ({
-        date: today,
+        date: getLocalDateString(),
         gross: null,
         diff: seedDiff,
         courseRating: 69.5,
@@ -361,14 +358,6 @@ export default function RegencyGolfApp() {
   const togglePlayer = (index: number) => {
     const target = players[index];
     if (!target) return;
-
-    if (!target.active) {
-      const activeCount = players.filter((p) => p.active).length;
-      if (activeCount >= 4) {
-        showToast(t.maxPlayersMsg);
-        return;
-      }
-    }
 
     const newPlayers = [...players];
     newPlayers[index] = { ...newPlayers[index], active: !newPlayers[index].active };

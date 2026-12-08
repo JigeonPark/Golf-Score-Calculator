@@ -175,6 +175,8 @@ export default function ScoreTab({
 
     if (!activeRows.some((r: any) => r && r.filled === 18)) return null;
 
+    const cols = Math.min(Math.max(activeRows.length, 1), 4);
+
     return (
       <div id="summary-area">
         <div
@@ -192,7 +194,10 @@ export default function ScoreTab({
         </div>
         <div
           className="summary-bar"
-          style={{ gridTemplateColumns: `repeat(${Math.min(activeRows.length, 4)}, 1fr)` }}
+          style={{
+            gridTemplateColumns: `repeat(${cols}, 1fr)`,
+            gridAutoRows: "auto",
+          }}
         >
           {activeRows.map((r: any, i) => (
             <div key={i} className="sum-card">
@@ -228,7 +233,8 @@ export default function ScoreTab({
         }}
       >
         <span style={{ fontSize: "11px", color: "var(--text2)", fontWeight: 600 }}>
-          {t.selectedCount}: {activeCount} / 4{t.playerUnit}
+          {t.selectedCount}: {activeCount}
+          {t.playerUnit}
         </span>
         <button
           type="button"
@@ -257,7 +263,7 @@ export default function ScoreTab({
           paddingBottom: "5px",
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
+          justifyContent: "flex-start",
         }}
       >
         {players.map((p, i) => (
