@@ -2,6 +2,8 @@
 
 A Next.js web application for tracking golf scores, managing players, calculating bets/wagers, and viewing round history.
 
+Demo Link: https://jigeonpark.github.io/Golf-Score-Calculator/
+
 ## Features
 
 - **Score Tracking (`ScoreTab.tsx`)**: Record and calculate round scores.
